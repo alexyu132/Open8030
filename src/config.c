@@ -55,6 +55,8 @@ static int parse_rules(struct ar_json block, struct ar_link_policy *out)
 	if (optional_number(block, "error_rule.hold_ms", (int32_t)l.error_hold_ms, 0, 600000, &n)) { return -22; } l.error_hold_ms = (uint32_t)n;
 	if (optional_number(block, "error_rule.hold_max_ms", (int32_t)l.error_hold_max_ms, 0, 600000, &n)) { return -22; } l.error_hold_max_ms = (uint32_t)n;
 	if (l.error_count >= l.error_frames || l.error_hold_max_ms < l.error_hold_ms) { return -22; }
+	if (optional_number(block, "retx.cap_frames", l.retx_cap_frames, 0, 16, &n)) { return -22; } l.retx_cap_frames = (uint8_t)n;
+	if (optional_number(block, "retx.off_frames", l.retx_off_frames, 0, 16, &n)) { return -22; } l.retx_off_frames = (uint8_t)n;
 	if (optional_number(block, "wide.max_mcs", (int32_t)l.wide_max_mcs - 2, -1, 13, &n)) { return -22; } l.wide_max_mcs = (uint8_t)(n + 2);
 	if (optional_pair(block, "wide.mcs8_snr", l.mcs8_snr_40) || optional_pair(block, "wide.mcs10_snr_20", l.mcs10_snr_20)) { return -22; }
 	if (optional_number(block, "wide.narrow_snr", l.narrow_snr_40, 0, 65535, &n)) { return -22; } l.narrow_snr_40 = (uint16_t)n;

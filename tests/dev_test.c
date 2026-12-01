@@ -176,6 +176,26 @@ static void retx_tests(void)
 	struct ar_dev_retx before = state;
 	assert(ar_dev_retx_feed(&state, 16, 255) == AR_DEV_RETX_INVALID);
 	assert(!memcmp(&before, &state, sizeof state));
+	/* The cap: threshold 4, cap 2, off 4. A stuck id disables on the 3rd
+	 * feed (2 repeats), stays off for 4 feeds, then enables on the next
+	 * advancing id. */
+	ar_dev_retx_init(&state, 4);
+	ar_dev_retx_set_cap(&state, 2, 4);
+	assert(ar_dev_retx_feed(&state, 7, 255) == AR_DEV_RETX_NONE);
+	assert(ar_dev_retx_feed(&state, 7, 255) == AR_DEV_RETX_NONE);
+	assert(ar_dev_retx_feed(&state, 7, 255) == AR_DEV_RETX_DISABLE);
+	assert(state.phase == 4 && state.repeated == 2);
+	assert(ar_dev_retx_feed(&state, 7, 255) == AR_DEV_RETX_NONE && state.phase == 3);
+	assert(ar_dev_retx_feed(&state, 7, 255) == AR_DEV_RETX_NONE && state.phase == 2);
+	assert(ar_dev_retx_feed(&state, 7, 255) == AR_DEV_RETX_NONE && state.phase == 1);
+	assert(ar_dev_retx_feed(&state, 9, 255) == AR_DEV_RETX_ENABLE && state.phase == 0);
+	assert(state.last_id == 9 && state.repeated == 0);
+	/* Cap 0 keeps the stock threshold and off window. */
+	ar_dev_retx_init(&state, 4);
+	ar_dev_retx_set_cap(&state, 0, 0);
+	assert(ar_dev_retx_feed(&state, 7, 255) == AR_DEV_RETX_NONE);
+	for (unsigned i = 0; i < 3; i++) { assert(ar_dev_retx_feed(&state, 7, 255) == AR_DEV_RETX_NONE); }
+	assert(ar_dev_retx_feed(&state, 7, 255) == AR_DEV_RETX_DISABLE && state.phase == 2);
 	ar_dev_retx_init(&state, 0); before = state;
 	for (unsigned i = 0; i < 300; i++) { assert(ar_dev_retx_feed(&state, 7, 255) == AR_DEV_RETX_NONE); }
 	assert(!memcmp(&before, &state, sizeof state));

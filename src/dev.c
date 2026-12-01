@@ -50,13 +50,23 @@ int ar_dev_stream_feed(struct ar_dev_stream *stream, const uint8_t *data, size_t
 void ar_dev_retx_init(struct ar_dev_retx *context, uint8_t threshold)
 {
 	if (context) {
-		*context = (struct ar_dev_retx){.threshold = threshold < 128 ? threshold : 0, .last_id = 255};
+		*context = (struct ar_dev_retx){.threshold = threshold < 128 ? threshold : 0, .last_id = 255,
+						.cap = 0, .off_frames = 0};
 	}
+}
+
+void ar_dev_retx_set_cap(struct ar_dev_retx *context, uint8_t cap, uint8_t off_frames)
+{
+	if (!context) { return; }
+	/* A profile switch applies from the next feed; a watchdog mid-count
+	 * is not reset. 0 for either keeps the stock behaviour. */
+	context->cap = cap <= 16 ? cap : 16;
+	context->off_frames = off_frames <= 16 ? off_frames : 16;
 }
 
 enum ar_dev_retx_action ar_dev_retx_feed(struct ar_dev_retx *context, uint8_t first, uint8_t second)
 {
-	if (!context || (first > 15 && first != 255) || (second > 15 && second != 255) || context->phase > 2) {
+	if (!context || (first > 15 && first != 255) || (second > 15 && second != 255) || context->phase > 16) {
 		return AR_DEV_RETX_INVALID;
 	}
 	if (!context->threshold) { return AR_DEV_RETX_NONE; }
@@ -80,8 +90,12 @@ enum ar_dev_retx_action ar_dev_retx_feed(struct ar_dev_retx *context, uint8_t fi
 			context->repeated = 0; context->last_id = ids[i];
 		} else { context->repeated++; }
 	}
-	if (context->repeated < context->threshold) { return AR_DEV_RETX_NONE; }
-	context->phase = 2;
+	/* The cap replaces the threshold when set: a block stalled this many
+	 * feeds is dropped, and retransmission stays off for off_frames feeds
+	 * so the same block cannot stall the next picture at once. */
+	const uint8_t cap = context->cap ? context->cap : context->threshold;
+	if (context->repeated < cap) { return AR_DEV_RETX_NONE; }
+	context->phase = context->off_frames ? context->off_frames : 2;
 	return AR_DEV_RETX_DISABLE;
 }
 

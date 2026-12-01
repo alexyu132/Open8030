@@ -14,6 +14,12 @@ struct ar_link_policy {
 	uint8_t error_rule;
 	uint16_t error_frames, error_count;
 	uint32_t error_hold_ms, error_hold_max_ms;
+	/* retx: the broadcast HARQ watchdog's cap, in TDD frames: a block whose
+	 * request id has not advanced for cap_frames feeds is dropped, and
+	 * retransmission stays off for off_frames feeds after. 0 keeps the
+	 * stock threshold (para.slot.tx.retx_count, AP default 4) and the
+	 * 2-frame off window. Live-switchable per profile, like error_rule. */
+	uint8_t retx_cap_frames, retx_off_frames;
 	/* wide: the top MCS at 40 MHz (internal, stock + 2), MCS 8's down/up at
 	 * 40 MHz, MCS 10's down/up at 20 MHz when 40 is allowed, and the 40 MHz
 	 * width switch: narrow under narrow_snr (narrow_snr_hold within hold_ms
@@ -34,6 +40,7 @@ struct ar_link_profiles {
 };
 #define AR_LINK_POLICY_DEFAULTS { .error_rule = 1, .error_frames = 256, .error_count = 2, \
 	.error_hold_ms = 10000u, .error_hold_max_ms = 80000u, \
+	.retx_cap_frames = 0, .retx_off_frames = 0, \
 	.wide_max_mcs = 8 + 2, .mcs8_snr_40 = {1805, 2550}, .mcs10_snr_20 = {1805, 2550}, \
 	.narrow_snr_40 = 2859, .widen_snr_40 = 4532, .narrow_snr_40_hold = 1433, .hold_40_ms = 4000 }
 #endif

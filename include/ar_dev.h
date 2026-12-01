@@ -60,15 +60,22 @@ enum ar_dev_lock_result ar_dev_lock_evaluate(const struct ar_dev_idle_config *co
 /* DEV retransmission-request watchdog (0x231372). This observes hardware
  * four-bit TLV request IDs, not MAC sequence numbers or over-air ACKs.
  * A threshold of zero disables it; negative signed vendor values map to zero
- * before this API. Caller applies the returned TX control transition. */
+ * before this API. Caller applies the returned TX control transition.
+ * cap/off_frames (ar_dev_retx_set_cap) tighten it: a block whose request id
+ * has not advanced for cap feeds is dropped, and retransmission stays off
+ * for off_frames feeds after. Zero for either keeps the stock behaviour
+ * (threshold repeats, 2-frame off window). */
 struct ar_dev_retx {
 	uint8_t threshold, last_id, repeated, phase;
+	uint8_t cap, off_frames;
 };
 enum ar_dev_retx_action {
 	AR_DEV_RETX_INVALID = -1, AR_DEV_RETX_NONE,
 	AR_DEV_RETX_DISABLE, AR_DEV_RETX_ENABLE
 };
 void ar_dev_retx_init(struct ar_dev_retx *context, uint8_t threshold);
+void ar_dev_retx_set_cap(struct ar_dev_retx *context, uint8_t cap,
+			 uint8_t off_frames);
 enum ar_dev_retx_action ar_dev_retx_feed(struct ar_dev_retx *context,
 	uint8_t first, uint8_t second); /* Each ID is 0..15 or absent (255). */
 

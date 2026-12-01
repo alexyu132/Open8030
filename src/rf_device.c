@@ -3004,6 +3004,9 @@ static void ap_link_changed(unsigned previous)
 		field(0xb201e01, 0); field(0xcf41501, 1);
 		ar_dev_retx_init(&ap_retx, dev_retx.threshold ? dev_retx.threshold : AP_RETX_THRESHOLD);
 		ap_info.retx_threshold = ap_retx.threshold;
+		/* The current profile's cap follows the watchdog across a link-up;
+		 * the stock threshold above is the fallback when the cap is 0. */
+		ar_dev_retx_set_cap(&ap_retx, link_policy.retx_cap_frames, link_policy.retx_off_frames);
 		/* The AP time (command 7) goes once the PHY channel is free, not a
 		 * minute after boot: until then the ground has no AP clock. */
 		phy_control.time_value = (uint32_t)(timer_ticks() / 40000) - 60001; phy_control.time_valid = 0;
@@ -3605,6 +3608,10 @@ static void ap_apply_bandwidth(unsigned code)
 #endif
 	if (ap_retx.phase && ap_link.state == AR_AP_CONNECTED) { field(0xb201e01, 0); ap_info.retx_enables++; }
 	ar_dev_retx_init(&ap_retx, ap_retx.threshold);
+	/* The re-seed wipes the cap as well as the count: re-apply it from the
+	 * current profile, as link-up does, or a width switch silently drops
+	 * the cap back to the stock threshold and 2-frame off window. */
+	ar_dev_retx_set_cap(&ap_retx, link_policy.retx_cap_frames, link_policy.retx_off_frames);
 	/* Stock event 12 [slot, received, new, old]: our own change (the air host
 	 * takes its throughput again on it). */
 	const uint8_t data[] = {0, 0, (uint8_t)code, (uint8_t)previous};
@@ -4353,6 +4360,11 @@ static int configure_monitor(uint32_t frequency, uint32_t milliseconds, uint8_t 
 		if (operation >= 58) { memcpy(tx_gain, channels + 24, 4); }
 		dev_power_index = operation >= 59 ? channels[28] : 0;
 		ar_dev_retx_init(&dev_retx, operation >= 61 ? channels[29] : 0);
+		/* The init wipes the cap: re-apply it from the current profile.
+		 * Boot applies the policy before prepare runs, and a later host
+		 * prepare re-runs this, so the DEV-side cap survives both; the
+		 * error rule just below is re-applied the same way. */
+		ar_dev_retx_set_cap(&dev_retx, link_policy.retx_cap_frames, link_policy.retx_off_frames);
 		if (operation >= 67) {
 			(void)ar_dev_mcs_init(&dev_mcs, &policy);
 			(void)ar_dev_mcs_set_error_rule(&dev_mcs, link_policy.error_rule, link_policy.error_frames,
@@ -5752,6 +5764,13 @@ int ar_rf_set_link_policy(const struct ar_link_policy *policy)
 		if (k < 2 && row_own[k][0]) { row->snr_down = row_own[k][0]; row->snr_up = row_own[k][1]; }
 	}
 	link_policy = *policy;
+	/* The HARQ watchdog's cap follows the profile, live, on both ends:
+	 * the AP's broadcast retransmission and the DEV's uplink one. A
+	 * profile switch does not reset a watchdog mid-count; the new cap
+	 * applies from the next feed. Applied here, after the error-rule
+	 * check, so a rejected policy leaves no half-applied cap behind. */
+	ar_dev_retx_set_cap(&ap_retx, policy->retx_cap_frames, policy->retx_off_frames);
+	ar_dev_retx_set_cap(&dev_retx, policy->retx_cap_frames, policy->retx_off_frames);
 	bw_policy.narrow_snr_40 = policy->narrow_snr_40; bw_policy.widen_snr_40 = policy->widen_snr_40;
 	bw_policy.narrow_snr_40_hold = policy->narrow_snr_40_hold; bw_policy.hold_40_ms = policy->hold_40_ms;
 	apply_ceiling();
