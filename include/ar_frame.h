@@ -62,6 +62,10 @@
  * not 0x37, steady latency on branch bw40-smooth (kestrel-gnd sends it);
  * the reply is {in use, count}. */
 #define AR_REQ_RF_LINK_PROFILE UINT32_C(0x0c5a0038)
+/* The ground's automatic width (dev_width.c): 1 byte sets it on (1) or off
+ * (0, manual to the SET 22 cap), none reads; the reply is the state in use.
+ * The config's bw_auto.enable is the state until the host says otherwise. */
+#define AR_REQ_RF_BW_AUTO UINT32_C(0x0c5a0039)
 /* Project-only read diagnostics through the original Linux daemon. Its
  * 0x4030d0 dispatcher consumes group 0x0c locally; group 0x01 is forwarded.
  * These aliases are not vendor commands. Never alias configuration/start. */

@@ -71,7 +71,7 @@ modes rather than silently substituting the matched board settings.
 | `lna.inner.mode`, `lna.fem.mode` | `"manu"` |
 | `lna.inner.manu`, `lna.fem.manu` | `"on"` |
 | `channel.multi_mode.enable`, `channel.rc_hop.enable` | `false` |
-| `dev.mcs.slot.bw_auto.enable` | `false` |
+| `dev.mcs.slot.bw_auto.enable` | Boolean: automatic width from boot (below) |
 
 The four PHY profiles also have fixed requirements:
 
@@ -135,6 +135,22 @@ collects an eight-sample window; a sample gap greater than 200 ms discards windo
 readiness. If `init` matches no configured row, initial selection uses the window's
 minimum SNR and the rows' downgrade thresholds. Configuring a value accepted by
 the parser does not prove that the peer or hardware supports the resulting mode.
+
+### Automatic width: `bw_auto`
+
+`baseband.basic.dev.mcs.slot.bw_auto` is the ground's width policy
+([dev_width.c](../src/dev_width.c)); the AP has none and follows the
+ground's width requests. With `enable` false the link runs manual to the
+host's SET 22 cap (the widest the host allows is the width asked for).
+With it true the width follows SNR between `range.low` and `range.high`
+(`"5"`, `"10"`, `"20"` or `"40"`; defaults `"5"` and `"20"`), still under
+the SET 22 cap once the host sends one: narrow after 200 ms under the
+threshold, widen after 1000 ms over it, 40 MHz narrowing under 19 dB and
+returning at 21 dB with a 4 s post-widen hold. `threshold.low`/`high` are
+the stock MCS the policy narrows at or below and widens above (defaults 3
+and 6 when both are 0). The host switches it live with request
+`0x0c5a0039` (1 byte; the reply is the state in use), so a config can ship
+it off and the menu turn it on.
 
 ### Open8030's own rules: `open8030`
 

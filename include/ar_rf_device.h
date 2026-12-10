@@ -506,4 +506,9 @@ int ar_rf_set_link_profiles(const struct ar_link_profiles *profiles);
  * restart; a row barred under the old rule is free again if the new one has
  * no bar); none, a read. reply: the profile in use and how many there are. */
 int ar_rf_host_link_profile(const uint8_t *payload, size_t length, uint8_t reply[2]);
+/* AR_REQ_RF_BW_AUTO: one byte, automatic width on (1) or off (0: manual to
+ * the SET 22 cap, as a config with bw_auto.enable false runs); none, a read.
+ * reply: the state in use. Ground only: the AP follows the ground's width
+ * requests and has no width policy of its own. */
+int ar_rf_host_bw_auto(const uint8_t *payload, size_t length, uint8_t reply[1]);
 #endif

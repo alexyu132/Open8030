@@ -574,6 +574,17 @@ static void open8030_linked_tests(void)
 	bw[1] = 0; assert(ar_rf_host_bandwidth(bw, 3) == -95);
 	bw[1] = 1; bw[2] = 6; assert(ar_rf_host_bandwidth(bw, 3) == -95);
 
+	/* Automatic width (AR_REQ_RF_BW_AUTO): off until set, as the config
+	 * here has it; a read says the state, bad values change nothing. */
+	uint8_t bwauto[1] = {9}, on = 1, off = 0, bad = 2;
+	assert(!ar_rf_host_bw_auto(NULL, 0, bwauto) && bwauto[0] == 0);
+	assert(ar_rf_host_bw_auto(&bad, 1, bwauto) == -22);
+	assert(ar_rf_host_bw_auto(&on, 2, bwauto) == -22);
+	assert(!ar_rf_host_bw_auto(NULL, 0, bwauto) && bwauto[0] == 0);
+	assert(!ar_rf_host_bw_auto(&on, 1, bwauto) && bwauto[0] == 1);
+	assert(!ar_rf_host_bw_auto(&on, 1, bwauto) && bwauto[0] == 1);
+	assert(!ar_rf_host_bw_auto(&off, 1, bwauto) && bwauto[0] == 0);
+
 	/* SET 0x26: the retransmission mask, 8 bytes. */
 	uint8_t retx[8] = {3};
 	assert(ar_rf_host_retx_config(retx, 7) == -22 && !ar_rf_host_retx_config(retx, 8));

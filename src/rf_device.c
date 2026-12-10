@@ -5799,6 +5799,23 @@ int ar_rf_host_bandwidth(const uint8_t *payload, size_t length)
 	if (bw_state != 1) { bw_info.requests = 0; bw_state = 0; }
 	return 0;
 }
+int ar_rf_host_bw_auto(const uint8_t *payload, size_t length, uint8_t reply[1])
+{
+	if (ap_role) { return -95; }   /* the AP follows the ground's requests */
+	if (length > 1 || (length && (!payload || payload[0] > 1))) { return -22; }
+	if (length && !!payload[0] != bw_automatic) {
+		bw_automatic = payload[0];
+		ar_width_reset(&bw_width);
+		/* On: decided again from the width the link is on, under the cap
+		 * SET 22 set (the config's range.high until then). Off: manual to
+		 * that cap at once, as a bw_auto.enable false config runs. */
+		bw_target = bw_automatic ? bw_code : bw_policy.max;
+		if (!bw_automatic) { bw_manual = bw_target; }
+		if (bw_state != 1) { bw_info.requests = 0; bw_state = 0; }
+	}
+	if (reply) { reply[0] = (uint8_t)bw_automatic; }
+	return 0;
+}
 /* SET 38 (0x24f0xx bb_link_retx_ctrl_cfg): the retransmission-request control
  * parameters; byte 0 is the window the watchdog counts repeats over. */
 static uint8_t retx_config[8];
