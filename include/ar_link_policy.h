@@ -2,8 +2,9 @@
 #ifndef AR_LINK_POLICY_H
 #define AR_LINK_POLICY_H
 #include <stdint.h>
-/* The ground's rate and width rules that are Open8030's own (stock has
- * neither), from the configuration's dev.mcs.slot.open8030 block. A key left
+/* The rate and width rules that are Open8030's own (stock has neither),
+ * from the configuration's dev.mcs.slot.open8030 block on a ground and
+ * ap.mcs.slot.open8030 on an air unit. A key left
  * out keeps the value below, so a configuration without the block runs as
  * before it existed. SNR values are the radio's own scale, as the mcs_tab
  * rows (36 x 10^(dB/10)); MCS values are the configuration's (stock) ones. */
@@ -14,11 +15,14 @@ struct ar_link_policy {
 	uint8_t error_rule;
 	uint16_t error_frames, error_count;
 	uint32_t error_hold_ms, error_hold_max_ms;
-	/* retx: the broadcast HARQ watchdog's cap, in TDD frames: a block whose
+	/* retx: the HARQ watchdog's cap, in TDD frames: a block whose
 	 * request id has not advanced for cap_frames feeds is dropped, and
 	 * retransmission stays off for off_frames feeds after. 0 keeps the
-	 * stock threshold (para.slot.tx.retx_count, AP default 4) and the
-	 * 2-frame off window. Live-switchable per profile, like error_rule. */
+	 * stock threshold - the ground's para.slot.tx.retx_count for its
+	 * uplink, the AP's para.br.tx.retx_count for the broadcast downlink
+	 * (100 in the P1 config: uncapped, the watchdog never trips) - and
+	 * the 2-frame off window. Live-switchable per profile, like
+	 * error_rule; on the AP it is the only key meant to differ. */
 	uint8_t retx_cap_frames, retx_off_frames;
 	/* wide: the top MCS at 40 MHz (internal, stock + 2), MCS 8's down/up at
 	 * 40 MHz, MCS 10's down/up at 20 MHz when 40 is allowed, and the 40 MHz

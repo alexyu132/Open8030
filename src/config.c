@@ -42,9 +42,9 @@ static int optional_pair(struct ar_json root, const char *path, uint16_t pair[2]
 	pair[0] = (uint16_t)n[0]; pair[1] = (uint16_t)n[1]; return 0;
 }
 static int optional_number(struct ar_json root, const char *path, int32_t fallback, int32_t low, int32_t high, int32_t *out);
-/* dev.mcs.slot.open8030 (ar_link_policy.h): Open8030's own rules, each key
- * optional. Out of range or ill-formed: the whole configuration is refused,
- * as any other key. */
+/* dev.mcs.slot.open8030 / ap.mcs.slot.open8030 (ar_link_policy.h):
+ * Open8030's own rules, each key optional. Out of range or ill-formed:
+ * the whole configuration is refused, as any other key. */
 static int parse_rules(struct ar_json block, struct ar_link_policy *out)
 {
 	struct ar_link_policy l = *out;
@@ -265,6 +265,14 @@ static int parse_ap(struct ar_config *out, struct ar_json root, struct ar_json b
 	memcpy(p + 24, gains, 4);
 	if (number(basic, "para.br.tx.retx_count", 0, 127, &n)) { return -22; } p[29] = n;
 	int error = parse_policy(policy, basic, p + 32); if (error) { return error; }
+	/* ap.mcs.slot.open8030, as the ground's dev.mcs.slot.open8030: the
+	 * link profiles this radio can be switched between live (request
+	 * 0x0c5a0038). On the AP only retx is meant to differ between them:
+	 * the broadcast HARQ watchdog's threshold is para.br.tx.retx_count
+	 * above (100 in the P1 config, so it effectively never trips), and
+	 * a profile's retx cap is what bounds a downlink stall. Without the
+	 * block: one profile, the defaults, cap 0 - as before it existed. */
+	if (parse_link_policy(policy, &c.policy, &c.profiles)) { return -22; }
 	memcpy(p + 168, keys, 100);
 	*out = c; return 0;
 }

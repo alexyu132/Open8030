@@ -413,8 +413,8 @@ static struct ar_width_config bw_policy = {.min = 2, .max = 4, .narrow_mcs = 5, 
  * any SNR on the bench (sweep with 0xbac clear, 2026-10-27: MCS 10 2.2 and
  * MCS 11 23 blocks per 100 frames, MCS 8 and under ~0), a frame or more of
  * latency each. The host's ceiling holds under it. */
-/* The configuration's dev.mcs.slot.open8030 block (ar_link_policy.h): the
- * values below are its defaults. */
+/* The configuration's open8030 block (dev.mcs.slot on a ground,
+ * ap.mcs.slot on an air unit; ar_link_policy.h): its defaults below. */
 static struct ar_link_policy link_policy = AR_LINK_POLICY_DEFAULTS;
 #define CEILING_40 ((unsigned)link_policy.wide_max_mcs)   /* internal = stock + 2 */
 static unsigned host_ceiling;   /* internal MCS the host asked for (0: none) */

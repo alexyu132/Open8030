@@ -28,7 +28,7 @@ static int dev_changed(const char *before, const char *after)
 static struct ar_config ap_parsed;
 static int ap_changed(const char *before, const char *after)
 {
-	char text[sizeof ap_config_fixture + 256]; const char *p = strstr(ap_config_fixture, before); assert(p);
+	char text[sizeof ap_config_fixture + 1024]; const char *p = strstr(ap_config_fixture, before); assert(p);
 	size_t prefix = p - ap_config_fixture; memcpy(text, ap_config_fixture, prefix);
 	strcpy(text + prefix, after); strcpy(text + prefix + strlen(after), p + strlen(before));
 	return ar_config_parse(&ap_parsed, text, strlen(text), keys, sizeof keys);
@@ -77,6 +77,26 @@ static void ap_tests(void)
 	assert(!ap_changed("\"init_band\":\"5G\",\"mode\":\"manu\"", "\"init_band\":\"5G\",\"mode\":\"auto\"") &&
 		ap_parsed.hop.auto_start);
 	assert(ap_changed("\"init_band\":\"5G\",\"mode\":\"manu\"", "\"init_band\":\"5G\",\"mode\":\"fast\"") == -95);
+	/* ap.mcs.slot.open8030: the link profiles, as the ground's. Without
+	 * the block one profile, the defaults, no resend cap (the broadcast
+	 * watchdog keeps para.br.tx.retx_count, 100 above). */
+	assert(c.profiles.count == 1 && !c.profiles.current && !c.policy.retx_cap_frames && !c.policy.retx_off_frames);
+	/* With it: the profile in use at start is the policy, each profile
+	 * from the block's keys; only retx differs here, as the P1 config
+	 * writes it (low latency capped, balanced/quality stock). */
+	assert(!ap_changed("\"max_wait_time\":5000,",
+		"\"max_wait_time\":5000,\"open8030\":{\"profile\":1,\"profiles\":["
+		"{\"name\":\"lowlatency\",\"retx\":{\"cap_frames\":2,\"off_frames\":4}},"
+		"{\"name\":\"balanced\"},{\"name\":\"quality\"}]},"));
+	assert(ap_parsed.profiles.count == 3 && ap_parsed.profiles.current == 1);
+	assert(ap_parsed.profiles.profile[0].retx_cap_frames == 2 && ap_parsed.profiles.profile[0].retx_off_frames == 4);
+	assert(!ap_parsed.profiles.profile[1].retx_cap_frames && !ap_parsed.profiles.profile[2].retx_cap_frames);
+	assert(!ap_parsed.policy.retx_cap_frames && ap_parsed.plan[16 + 29] == 100);
+	/* Ill-formed on the AP too: refused, not silently dropped. */
+	assert(ap_changed("\"max_wait_time\":5000,",
+		"\"max_wait_time\":5000,\"open8030\":{\"profiles\":[{\"retx\":{\"cap_frames\":17}}]},") == -22);
+	assert(ap_changed("\"max_wait_time\":5000,",
+		"\"max_wait_time\":5000,\"open8030\":{\"profile\":1,\"profiles\":[{}]},") == -22);
 }
 int main(void)
 {

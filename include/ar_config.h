@@ -22,8 +22,8 @@ struct ar_config {
 	 * (internal) it narrows at or below / widens above, bw_auto.threshold
 	 * low/high (configuration values; 0/0: MCS 3 and 6). See ar_dev_width.h. */
 	uint8_t bw_min, bw_target, bw_narrow_mcs, bw_widen_mcs, bw_automatic;
-	/* DEV only: dev.mcs.slot.open8030, its defaults where a key is left out:
-	 * the profile in use at start, and every profile. */
+	/* dev.mcs.slot.open8030 (AP: ap.mcs.slot.open8030), its defaults where
+	 * a key is left out: the profile in use at start, and every profile. */
 	struct ar_link_policy policy;
 	struct ar_link_profiles profiles;
 };

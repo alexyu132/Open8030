@@ -139,7 +139,9 @@ the parser does not prove that the peer or hardware supports the resulting mode.
 ### Open8030's own rules: `open8030`
 
 `baseband.basic.dev.mcs.slot.open8030` holds the ground's rules that stock
-firmware does not have ([ar_link_policy.h](../include/ar_link_policy.h)). Every
+firmware does not have ([ar_link_policy.h](../include/ar_link_policy.h)); an
+air unit's is `baseband.basic.ap.mcs.slot.open8030`, parsed the same way.
+On the AP only `retx` is meant to differ between profiles (below). Every
 key is optional and the defaults below are the values built in before the block
 existed, so a configuration without it runs unchanged. A value out of range
 refuses the whole configuration, as for any other key. SNR values use the
@@ -153,7 +155,7 @@ refuses the whole configuration, as for any other key. SNR values use the
 | `error_rule.hold_ms` | Integer 0–600,000; 10,000 | How long a row left this way is not taken again; 0: not barred |
 | `error_rule.hold_max_ms` | Integer `hold_ms`–600,000; 80,000 | The bar doubles each time the row fails again within a minute, to this |
 | `wide.max_mcs` | Integer -1–13; 8 | Top MCS at 40 MHz (Max MCS from the host still applies) |
-| `retx.cap_frames` | Integer 0–16; 0 | TDD frames a block may stall before the HARQ watchdog drops it; 0 keeps the stock threshold (`para.slot.tx.retx_count`, AP default 4) |
+| `retx.cap_frames` | Integer 0–16; 0 | TDD frames a block may stall before the HARQ watchdog drops it; 0 keeps the stock threshold (ground uplink `para.slot.tx.retx_count`; AP broadcast `para.br.tx.retx_count`, 100 in the P1 config, so uncapped it never trips) |
 | `retx.off_frames` | Integer 0–16; 0 | TDD frames retransmission stays off after such a drop; 0 keeps the stock 2-frame window |
 
 The resend cap trades a late picture for a lost one: a stuck block is
@@ -164,7 +166,11 @@ whole-picture mode it decodes partial). Loosen `error_rule` in the same
 profile: a dropped block stays errored, so a strict rule would park the
 MCS on the same errors the cap just paid for. A cap above the stock
 threshold loosens the watchdog instead of tightening it; keep the cap at
-or below the threshold (AP default 4).
+or below the threshold. On the AP the same cap bounds the broadcast
+downlink: the P1 air config carries the ground's three profiles with
+only `retx` differing (low latency 2/4, balanced and quality uncapped,
+starting on balanced), and the host switches the AP's profile with the
+same request `0x0c5a0038` as the ground's.
 | `wide.mcs8_snr` | `[down, up]`; `[1805, 2550]` | MCS 8's thresholds at 40 MHz in place of its row's |
 | `wide.mcs10_snr_20` | `[down, up]`; `[1805, 2550]` | MCS 10's thresholds at 20 MHz while 40 MHz is allowed |
 | `wide.narrow_snr` | Integer up to `widen_snr`; 2859 | 40 MHz narrows to 20 under this |
