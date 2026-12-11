@@ -2402,6 +2402,22 @@ int main(void)
 		assert(!ar_rf_host_link_profile(NULL, 0, r) && r[0] == 2 && r[1] == 3);
 		assert(ar_rf_host_link_profile((const uint8_t[]){0, 0}, 2, r) == -22);
 		t.current = 3; assert(ar_rf_set_link_profiles(&t) == -22);
+		/* Race Mode's resend-cap override: set, read back, survive a
+		 * profile switch, clear back to the profile's cap. */
+		uint8_t rc3[3];
+		t.profile[0].retx_cap_frames = 2; t.profile[0].retx_off_frames = 4;
+		t.current = 0; assert(!ar_rf_set_link_profiles(&t));
+		assert(!ar_rf_host_retx_cap(NULL, 0, rc3) && rc3[0] == 2 && rc3[1] == 4 && !rc3[2]);
+		assert(!ar_rf_host_retx_cap((const uint8_t[]){3, 4}, 2, rc3) &&
+		       rc3[0] == 3 && rc3[1] == 4 && rc3[2] == 1);
+		assert(!ar_rf_host_link_profile((const uint8_t[]){1}, 1, r));
+		assert(!ar_rf_host_retx_cap(NULL, 0, rc3) && rc3[0] == 3 && rc3[2] == 1);
+		assert(ar_rf_host_retx_cap((const uint8_t[]){17, 0}, 2, rc3) == -22);
+		assert(ar_rf_host_retx_cap((const uint8_t[]){3}, 1, rc3) == -22);
+		assert(!ar_rf_host_retx_cap((const uint8_t[]){0xff, 0}, 2, rc3) &&
+		       rc3[0] == 0 && !rc3[2]);   /* profile 1: uncapped */
+		assert(!ar_rf_host_link_profile((const uint8_t[]){0}, 1, r));
+		assert(!ar_rf_host_retx_cap(NULL, 0, rc3) && rc3[0] == 2 && rc3[1] == 4 && !rc3[2]);
 	}
 	puts("synthetic RF peripheral contracts passed");
 	return 0;

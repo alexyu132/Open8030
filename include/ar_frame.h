@@ -66,6 +66,13 @@
  * (0, manual to the SET 22 cap), none reads; the reply is the state in use.
  * The config's bw_auto.enable is the state until the host says otherwise. */
 #define AR_REQ_RF_BW_AUTO UINT32_C(0x0c5a0039)
+/* Race Mode's resend-cap override (ar_link_policy.h): two bytes set
+ * {cap_frames, off_frames} (0..16 each), {0xff, 0} clears it back to the
+ * current profile's cap, none reads. The reply is {cap, off, override}:
+ * the cap in use and whether it is the override. The override survives
+ * profile switches, link-ups and width switches until cleared - it is
+ * the rung's cap, the profile keeps owning everything else. */
+#define AR_REQ_RF_RETX_CAP UINT32_C(0x0c5a003a)
 /* Project-only read diagnostics through the original Linux daemon. Its
  * 0x4030d0 dispatcher consumes group 0x0c locally; group 0x01 is forwarded.
  * These aliases are not vendor commands. Never alias configuration/start. */

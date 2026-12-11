@@ -416,6 +416,20 @@ static struct ar_width_config bw_policy = {.min = 2, .max = 4, .narrow_mcs = 5, 
 /* The configuration's open8030 block (dev.mcs.slot on a ground,
  * ap.mcs.slot on an air unit; ar_link_policy.h): its defaults below. */
 static struct ar_link_policy link_policy = AR_LINK_POLICY_DEFAULTS;
+/* Race Mode's resend-cap override (AR_REQ_RF_RETX_CAP): while active it
+ * replaces the profile's cap/off on both watchdogs, across profile
+ * switches, link-ups and width switches, until the host clears it.
+ * Inactive is today's behaviour exactly. */
+static int retx_override_active;
+static uint8_t retx_override_cap, retx_override_off;
+static uint8_t retx_cap_in_use(void)
+{
+	return retx_override_active ? retx_override_cap : link_policy.retx_cap_frames;
+}
+static uint8_t retx_off_in_use(void)
+{
+	return retx_override_active ? retx_override_off : link_policy.retx_off_frames;
+}
 #define CEILING_40 ((unsigned)link_policy.wide_max_mcs)   /* internal = stock + 2 */
 static unsigned host_ceiling;   /* internal MCS the host asked for (0: none) */
 /* Wider to 40 MHz wanted from over CEILING_40: its cap first, on the width the
@@ -3006,7 +3020,7 @@ static void ap_link_changed(unsigned previous)
 		ap_info.retx_threshold = ap_retx.threshold;
 		/* The current profile's cap follows the watchdog across a link-up;
 		 * the stock threshold above is the fallback when the cap is 0. */
-		ar_dev_retx_set_cap(&ap_retx, link_policy.retx_cap_frames, link_policy.retx_off_frames);
+		ar_dev_retx_set_cap(&ap_retx, retx_cap_in_use(), retx_off_in_use());
 		/* The AP time (command 7) goes once the PHY channel is free, not a
 		 * minute after boot: until then the ground has no AP clock. */
 		phy_control.time_value = (uint32_t)(timer_ticks() / 40000) - 60001; phy_control.time_valid = 0;
@@ -3611,7 +3625,7 @@ static void ap_apply_bandwidth(unsigned code)
 	/* The re-seed wipes the cap as well as the count: re-apply it from the
 	 * current profile, as link-up does, or a width switch silently drops
 	 * the cap back to the stock threshold and 2-frame off window. */
-	ar_dev_retx_set_cap(&ap_retx, link_policy.retx_cap_frames, link_policy.retx_off_frames);
+	ar_dev_retx_set_cap(&ap_retx, retx_cap_in_use(), retx_off_in_use());
 	/* Stock event 12 [slot, received, new, old]: our own change (the air host
 	 * takes its throughput again on it). */
 	const uint8_t data[] = {0, 0, (uint8_t)code, (uint8_t)previous};
@@ -4364,7 +4378,7 @@ static int configure_monitor(uint32_t frequency, uint32_t milliseconds, uint8_t 
 		 * Boot applies the policy before prepare runs, and a later host
 		 * prepare re-runs this, so the DEV-side cap survives both; the
 		 * error rule just below is re-applied the same way. */
-		ar_dev_retx_set_cap(&dev_retx, link_policy.retx_cap_frames, link_policy.retx_off_frames);
+		ar_dev_retx_set_cap(&dev_retx, retx_cap_in_use(), retx_off_in_use());
 		if (operation >= 67) {
 			(void)ar_dev_mcs_init(&dev_mcs, &policy);
 			(void)ar_dev_mcs_set_error_rule(&dev_mcs, link_policy.error_rule, link_policy.error_frames,
@@ -5749,6 +5763,28 @@ int ar_rf_host_link_profile(const uint8_t *payload, size_t length, uint8_t reply
 	if (!error) { link_profiles.current = payload[0]; if (reply) { reply[0] = payload[0]; } }
 	return error;
 }
+int ar_rf_host_retx_cap(const uint8_t *payload, size_t length, uint8_t reply[3])
+{
+	if (length) {
+		if (!payload || length != 2) { return -22; }
+		if (payload[0] == 0xff) {
+			retx_override_active = 0;
+		} else {
+			if (payload[0] > 16 || payload[1] > 16) { return -22; }
+			retx_override_cap = payload[0];
+			retx_override_off = payload[1];
+			retx_override_active = 1;
+		}
+		ar_dev_retx_set_cap(&ap_retx, retx_cap_in_use(), retx_off_in_use());
+		ar_dev_retx_set_cap(&dev_retx, retx_cap_in_use(), retx_off_in_use());
+	}
+	if (reply) {
+		reply[0] = retx_cap_in_use();
+		reply[1] = retx_off_in_use();
+		reply[2] = retx_override_active ? 1 : 0;
+	}
+	return 0;
+}
 int ar_rf_set_link_policy(const struct ar_link_policy *policy)
 {
 	if (!policy || policy->wide_max_mcs < 1 || policy->wide_max_mcs > 15 ||
@@ -5769,8 +5805,10 @@ int ar_rf_set_link_policy(const struct ar_link_policy *policy)
 	 * profile switch does not reset a watchdog mid-count; the new cap
 	 * applies from the next feed. Applied here, after the error-rule
 	 * check, so a rejected policy leaves no half-applied cap behind. */
-	ar_dev_retx_set_cap(&ap_retx, policy->retx_cap_frames, policy->retx_off_frames);
-	ar_dev_retx_set_cap(&dev_retx, policy->retx_cap_frames, policy->retx_off_frames);
+	/* link_policy was just stored above, so the in-use helpers read the
+	 * new profile - or the Race Mode override over it. */
+	ar_dev_retx_set_cap(&ap_retx, retx_cap_in_use(), retx_off_in_use());
+	ar_dev_retx_set_cap(&dev_retx, retx_cap_in_use(), retx_off_in_use());
 	bw_policy.narrow_snr_40 = policy->narrow_snr_40; bw_policy.widen_snr_40 = policy->widen_snr_40;
 	bw_policy.narrow_snr_40_hold = policy->narrow_snr_40_hold; bw_policy.hold_40_ms = policy->hold_40_ms;
 	apply_ceiling();

@@ -229,6 +229,14 @@ static void receive(const struct ar_frame *frame, void *context)
 		size_t size = ar_encode(reply, sizeof reply, &response);
 		(void)bus->send(reply, size); return;
 	}
+	if (diagnostic_reqid == AR_REQ_RF_RETX_CAP && !frame->status && frame->length <= 2) {
+		uint8_t retx[3];
+		int status = ar_rf_host_retx_cap(frame->payload, frame->length, retx);
+		struct ar_frame response = {.reqid = frame->reqid, .msgid = frame->msgid,
+			.status = status, .payload = retx, .length = status ? 0 : sizeof retx};
+		size_t size = ar_encode(reply, sizeof reply, &response);
+		(void)bus->send(reply, size); return;
+	}
 	if (diagnostic_reqid == AR_REQ_RF_FRAME_INFO && !frame->status && !frame->length) {
 		struct ar_frame response = {.reqid = frame->reqid, .msgid = frame->msgid,
 			.payload = (const uint8_t *)ar_rf_frame_information(), .length = sizeof(struct ar_rf_frame_info)};

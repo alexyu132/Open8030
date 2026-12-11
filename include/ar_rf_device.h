@@ -511,4 +511,8 @@ int ar_rf_host_link_profile(const uint8_t *payload, size_t length, uint8_t reply
  * reply: the state in use. Ground only: the AP follows the ground's width
  * requests and has no width policy of its own. */
 int ar_rf_host_bw_auto(const uint8_t *payload, size_t length, uint8_t reply[1]);
+/* AR_REQ_RF_RETX_CAP: two bytes {cap, off} set Race Mode's resend-cap
+ * override, {0xff, 0} clears it to the profile's cap, none reads.
+ * reply: {cap in use, off in use, override active}. */
+int ar_rf_host_retx_cap(const uint8_t *payload, size_t length, uint8_t reply[3]);
 #endif
